@@ -214,7 +214,9 @@ async def calculate_transformer(request: TextRequest):
     pos_enc = np.zeros((n_tokens, d_k))
     for pos in range(n_tokens):
         for i in range(0, d_k, 2):
-            denominator = np.power(10000, (2 * i) / d_k)
+            # i already steps by 2 (it is the "2k" in the paper), so the
+            # exponent is i / d_k, not 2i / d_k
+            denominator = np.power(10000, i / d_k)
             pos_enc[pos, i] = np.sin(pos / denominator)
             if i + 1 < d_k:
                 pos_enc[pos, i + 1] = np.cos(pos / denominator)
