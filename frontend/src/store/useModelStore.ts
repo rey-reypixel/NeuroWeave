@@ -4,6 +4,8 @@ import { AttentionState } from '../types/transformer';
 
 interface ModelStore {
   heads: AttentionState[] | null;
+  sentence: string;
+  setSentence: (text: string) => void;
   activeHeadIndex: number;
   dimension: number;
   isLoading: boolean;
@@ -16,6 +18,8 @@ interface ModelStore {
 
 export const useModelStore = create<ModelStore>((set, get) => ({
   heads: null,
+  sentence: '',
+  setSentence: (text) => set({ sentence: text }),
   activeHeadIndex: 0,
   dimension: 4,
   isLoading: false,
@@ -25,7 +29,7 @@ export const useModelStore = create<ModelStore>((set, get) => ({
   })),
 
   calculateAttention: async (text: string) => {
-    set({ isLoading: true });
+    set({ isLoading: true, sentence: text });
     try {
       const response = await axios.post('http://localhost:8000/api/v1/transformer/calculate', { 
         text, 

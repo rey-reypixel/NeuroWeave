@@ -1,65 +1,47 @@
 // frontend/src/components/ui/TransformerInput.tsx
-import { useState } from 'react';
 import { useModelStore } from '../../store/useModelStore';
 
 export function TransformerInput() {
-  const [text, setText] = useState('');
+  const text = useModelStore((state) => state.sentence);
+  const setText = useModelStore((state) => state.setSentence);
   const calculate = useModelStore((state) => state.calculateAttention);
   const isLoading = useModelStore((state) => state.isLoading);
   const dimension = useModelStore((state) => state.dimension);
   const setDimension = useModelStore((state) => state.setDimension);
-  // Added e.preventDefault() to absolutely stop ghost page reloads
-  const handleRun = (e?: React.FormEvent | React.KeyboardEvent) => {
-    if (e) e.preventDefault(); 
+
+  const handleRun = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     if (text.trim()) calculate(text);
   };
 
   return (
-   <div style={{ 
-      display: 'flex', gap: '10px', marginBottom: '30px', padding: '20px', 
-      // GLASS EFFECT
-      backgroundColor: 'rgba(255, 255, 255, 0.03)', 
-      backdropFilter: 'blur(10px)',
-      border: '1px solid rgba(255, 255, 255, 0.08)', 
-      borderRadius: '12px',
-      boxShadow: '0 4px 20px rgba(0, 0, 0, 0.2)'
-    }}>
-      <input 
-        type="text" 
-        placeholder="Enter a sentence to visualize attention..."
+    <form className="nw-card nw-toolbar" onSubmit={handleRun}>
+      <input
+        className="nw-input nw-input--lg"
+        type="text"
+        placeholder="Type a sentence, e.g. “the cat sat on the mat”"
         value={text}
         onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => e.key === 'Enter' && handleRun(e)}
-        style={{ 
-          flex: 1, padding: '12px 20px', borderRadius: '8px', 
-          border: '1px solid rgba(255, 255, 255, 0.1)',
-          backgroundColor: 'rgba(0, 0, 0, 0.2)', // Darker inner glass
-          color: 'white', fontSize: '1rem', outline: 'none',
-          fontFamily: "'Inter', sans-serif"
-        }}
+        aria-label="Sentence to run through the Transformer"
       />
-      <div style={{ display: 'flex', flexDirection: 'column', minWidth: '120px' }}>
-  <label style={{ fontSize: '0.7rem', color: '#7aa2f7', marginBottom: '5px' }}>
-    Dimension: {dimension}
-  </label>
-  <input 
-    type="range" min="2" max="12" step="2"
-    value={dimension}
-    onChange={(e) => setDimension(Number(e.target.value))}
-    style={{ cursor: 'pointer', accentColor: '#00c853' }}
-  />
-</div>
-      <button 
-        onClick={handleRun}
-        disabled={isLoading}
-        type="button" // Forces the browser to not treat this as a submit button
-        style={{ 
-          padding: '0 25px', borderRadius: '4px', border: 'none',
-          backgroundColor: '#00c853', color: 'black', fontWeight: 'bold', cursor: 'pointer'
-        }}
-      >
-        {isLoading ? 'CALCULATING...' : 'RUN TENSORS'}
+      <div className="nw-dim">
+        <label htmlFor="nw-dim">
+          Embedding size <b>d = {dimension}</b>
+        </label>
+        <input
+          id="nw-dim"
+          className="nw-range"
+          type="range"
+          min="2"
+          max="12"
+          step="2"
+          value={dimension}
+          onChange={(e) => setDimension(Number(e.target.value))}
+        />
+      </div>
+      <button className="nw-btn nw-btn--primary" type="submit" disabled={isLoading || !text.trim()} style={{ height: 46, padding: '0 22px' }}>
+        {isLoading ? 'Computing…' : 'Run tensors →'}
       </button>
-    </div>
+    </form>
   );
 }

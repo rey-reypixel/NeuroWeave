@@ -5,86 +5,86 @@ interface Props {
   title: string;
   data: Matrix;
   isHeatmap?: boolean;
-  rowLabels?: string[]; // NEW: Words on the left
-  colLabels?: string[]; // NEW: Words on the top
+  rowLabels?: string[]; // Words on the left
+  colLabels?: string[]; // Words on the top
+}
+
+// Heatmaps (attention weights, 0..1) fade from the surface into cyan.
+// Every other matrix is signed, so it uses a blue/red diverging scale
+// scaled to its own largest absolute value.
+// The backend sends masked (future) positions as -999.
+const isMasked = (val: number) => !Number.isFinite(val) || val <= -999;
+
+function cellStyle(val: number, isHeatmap: boolean, maxAbs: number) {
+  if (isMasked(val)) {
+    // -inf from the causal mask
+    return { background: 'rgba(247, 118, 142, 0.08)', color: 'var(--red)' };
+  }
+  if (isHeatmap) {
+    const a = Math.min(Math.max(val, 0), 1);
+    return {
+      background: `rgba(125, 207, 255, ${0.06 + a * 0.84})`,
+      color: a > 0.55 ? '#0b0c12' : 'var(--text-2)',
+      fontWeight: a > 0.55 ? 700 : 500,
+    };
+  }
+  const t = maxAbs > 0 ? Math.min(Math.abs(val) / maxAbs, 1) : 0;
+  const rgb = val >= 0 ? '122, 162, 247' : '247, 118, 142';
+  return {
+    background: `rgba(${rgb}, ${0.05 + t * 0.4})`,
+    color: t > 0.6 ? 'var(--text)' : 'var(--text-2)',
+  };
+}
+
+function format(val: number) {
+  if (isMasked(val)) return '−∞';
+  return val.toFixed(2);
 }
 
 export function MatrixVisualizer({ title, data, isHeatmap = false, rowLabels, colLabels }: Props) {
- // frontend/src/components/ui/MatrixVisualizer.tsx
+  const rows = data.length;
+  const cols = rows ? data[0].length : 0;
+  const finite = data.flat().filter((v) => !isMasked(v));
+  const maxAbs = finite.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+
+  const template = `${rowLabels ? 'auto ' : ''}repeat(${cols}, 46px)`;
+
   return (
-    <div style={{ 
-      margin: '10px', 
-      padding: '15px', 
-      
-      // GLASSMORPHISM EFFECT
-      backgroundColor: 'rgba(255, 255, 255, 0.03)', 
-      backdropFilter: 'blur(10px)',
-      border: '1px solid rgba(255, 255, 255, 0.08)', 
-      borderRadius: '12px',
-      
-      width: 'fit-content',
-      boxShadow: '0 8px 32px rgba(0, 0, 0, 0.2)'
-    }}>
-      <h3 style={{ margin: '0 0 15px 0', fontSize: '0.9rem', color: '#a9b1d6', textTransform: 'uppercase', letterSpacing: '1px' }}>
-        {title}
-      </h3>
-      
-      <div style={{ display: 'flex', flexDirection: 'column' }}>
-        {/* Column Labels */}
+    <div className="nw-matrix">
+      <div className="nw-matrix-title">
+        <h3 className="nw-eyebrow">{title}</h3>
+        <small>{rows}×{cols}</small>
+      </div>
+
+      <div className="nw-matrix-grid" style={{ gridTemplateColumns: template }}>
         {colLabels && (
-          <div style={{ display: 'flex', marginLeft: rowLabels ? '60px' : '0', marginBottom: '8px', gap: '4px' }}>
+          <>
+            {rowLabels && <div />}
             {colLabels.map((label, i) => (
-              <div key={`col-${i}`} style={{ 
-                width: '50px', textAlign: 'center', color: '#7aa2f7', // Neo-blue accent
-                fontSize: '0.75rem', fontWeight: 'bold', overflow: 'hidden', textOverflow: 'ellipsis' 
-              }}>
+              <div key={`col-${i}`} className="nw-matrix-label nw-matrix-label--col" title={label}>
                 {label}
               </div>
             ))}
-          </div>
+          </>
         )}
 
-        {/* Matrix Body */}
-        {data.map((row, rowIndex) => (
-          <div key={`row-${rowIndex}`} style={{ display: 'flex', gap: '4px', marginBottom: '4px', alignItems: 'center' }}>
-            
-            {/* Row Label */}
+        {data.map((row, r) => (
+          <div key={`row-${r}`} style={{ display: 'contents' }}>
             {rowLabels && (
-              <div style={{ 
-                width: '55px', textAlign: 'right', paddingRight: '5px', 
-                color: '#7aa2f7', fontSize: '0.75rem', fontWeight: 'bold',
-                overflow: 'hidden', textOverflow: 'ellipsis'
-              }}>
-                {rowLabels[rowIndex]}
+              <div className="nw-matrix-label nw-matrix-label--row" title={rowLabels[r]}>
+                {rowLabels[r]}
               </div>
             )}
-
-            {/* Cells */}
-            {row.map((val, colIndex) => {
-              const baseBg = 'rgba(0, 0, 0, 0.3)';
-              // Sleeker, highly saturated neon green for the heatmap
-              const heatBg = `rgba(10, 255, 150, ${Math.max(val, 0.05)})`; 
-              const textColor = isHeatmap && val > 0.5 ? '#000000' : '#c0caf5';
-              
-              return (
-                <div 
-                  key={`cell-${rowIndex}-${colIndex}`} 
-                  // APPLY THE Monospace class
-                  className="matrix-data"
-                  style={{
-                    width: '50px', height: '50px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    backgroundColor: isHeatmap ? heatBg : baseBg, 
-                    borderRadius: '6px', // Slightly rounder cells
-                    fontSize: '0.85rem', color: textColor,
-                    transition: 'all 0.3s ease',
-                    border: '1px solid rgba(255, 255, 255, 0.05)' // Subtle cell borders
-                  }}
-                  title={`Value: ${val}`}
-                >
-                  {val.toFixed(2)}
-                </div>
-              );
-            })}
+            {row.map((val, c) => (
+              <div
+                key={`cell-${r}-${c}`}
+                className="nw-cell matrix-data"
+                style={cellStyle(val, isHeatmap, maxAbs)}
+                title={`${rowLabels?.[r] ?? `row ${r}`} → ${colLabels?.[c] ?? `col ${c}`}: ${val}`}
+              >
+                {format(val)}
+              </div>
+            ))}
           </div>
         ))}
       </div>

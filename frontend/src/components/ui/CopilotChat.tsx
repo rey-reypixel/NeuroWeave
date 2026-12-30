@@ -1,3 +1,4 @@
+// frontend/src/components/ui/CopilotChat.tsx
 import { useState, useRef, useEffect } from 'react';
 import { useModelStore } from '../../store/useModelStore';
 import { askCopilot } from '../../services/copilotService';
@@ -7,168 +8,97 @@ interface Message {
   text: string;
 }
 
+const STARTERS = [
+  'Why do the attention weights in each row add up to 1?',
+  'What does the causal mask stop the model from doing?',
+  'Why divide the scores by √d?',
+];
+
 export function CopilotChat() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
-  const [showCelebration, setShowCelebration] = useState(false);
-  const [celebrationTopic, setCelebrationTopic] = useState('');
   const scrollRef = useRef<HTMLDivElement>(null);
-  
+
   const heads = useModelStore((state) => state.heads);
   const activeHeadIndex = useModelStore((state) => state.activeHeadIndex);
   const currentAttention = heads ? heads[activeHeadIndex] : null;
 
-  // Auto-scroll to bottom of chat
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages, isTyping]);
 
-  const handleSend = async () => {
-    if (!input.trim()) return;
-
-    const userMsg: Message = { role: 'user', text: input };
-    setMessages(prev => [...prev, userMsg]);
+  const send = async (text: string) => {
+    const prompt = text.trim();
+    if (!prompt || isTyping) return;
+    setMessages((prev) => [...prev, { role: 'user', text: prompt }]);
     setInput('');
     setIsTyping(true);
-
-    // Call the service with current tensor context
-    const response = await askCopilot(input, currentAttention);
-    
-    const aiMsg: Message = { role: 'ai', text: response.message };
-    setMessages(prev => [...prev, aiMsg]);
-    
-    // Check for high mastery score in the response
-    if (response.message.includes('METADATA:')) {
-      try {
-        const metadataMatch = response.message.match(/METADATA:\s*\[([^\]]+)\],\s*\[(\d+)\],\s*\[(\d+)\]/);
-        if (metadataMatch) {
-          const topic = metadataMatch[1];
-          const masteryScore = parseInt(metadataMatch[3]);
-          
-          if (masteryScore >= 8) {
-            setCelebrationTopic(topic);
-            setShowCelebration(true);
-            setTimeout(() => setShowCelebration(false), 3000);
-          }
-        }
-      } catch (e) {
-        // Silently fail if metadata parsing fails
-      }
-    }
-    
+    const response = await askCopilot(prompt, currentAttention);
+    setMessages((prev) => [...prev, { role: 'ai', text: response.message }]);
     setIsTyping(false);
   };
 
   return (
-    <div style={{ 
-      display: 'flex', flexDirection: 'column', height: '100%', 
-      backgroundColor: 'rgba(255, 255, 255, 0.03)', backdropFilter: 'blur(10px)',
-      border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: '12px', overflow: 'hidden'
-    }}>
-      {/* Chat Header */}
-      <div style={{ padding: '15px 20px', borderBottom: '1px solid rgba(255,255,255,0.05)', backgroundColor: 'rgba(0,0,0,0.2)' }}>
-        <h3 style={{ margin: 0, fontSize: '0.9rem', color: '#7aa2f7', textTransform: 'uppercase', letterSpacing: '1px' }}>
-          Socratic AI Copilot
-        </h3>
+    <section className="nw-card nw-card--flush nw-chat" aria-label="Socratic AI tutor">
+      <div className="nw-card-header">
+        <div>
+          <h2 className="nw-eyebrow" style={{ color: 'var(--accent)' }}>Socratic AI tutor</h2>
+          <p className="nw-text-muted" style={{ margin: '2px 0 0', fontSize: 12 }}>
+            {currentAttention ? `Sees head ${activeHeadIndex + 1}'s tensors on your screen` : 'Run a sentence so it can see your tensors'}
+          </p>
+        </div>
+        {messages.length > 0 && (
+          <button className="nw-btn nw-btn--ghost nw-btn--sm" type="button" onClick={() => setMessages([])}>
+            Clear
+          </button>
+        )}
       </div>
 
-      {/* Messages Area */}
-      <div ref={scrollRef} style={{ flex: 1, overflowY: 'auto', padding: '20px', display: 'flex', flexDirection: 'column', gap: '15px' }}>
+      <div ref={scrollRef} className="nw-chat-log" aria-live="polite">
         {messages.length === 0 && (
-          <p style={{ color: '#565f89', fontStyle: 'italic', fontSize: '0.9rem', textAlign: 'center', marginTop: '20px' }}>
-            Ask a question about the current tensor math...
-          </p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
+            <p className="nw-text-muted" style={{ margin: '0 0 4px', fontSize: 13 }}>Ask about the math on screen. Try:</p>
+            {STARTERS.map((s) => (
+              <button key={s} type="button" className="nw-chip" style={{ height: 'auto', padding: '8px 12px', borderRadius: 10, textAlign: 'left' }} onClick={() => send(s)}>
+                {s}
+              </button>
+            ))}
+          </div>
         )}
-        
+
         {messages.map((msg, i) => (
-          <div key={i} style={{ 
-            alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start',
-            maxWidth: '85%',
-            padding: '12px 16px',
-            borderRadius: '12px',
-            fontSize: '0.9rem',
-            lineHeight: '1.5',
-            backgroundColor: msg.role === 'user' ? '#7aa2f7' : 'rgba(255,255,255,0.05)',
-            color: msg.role === 'user' ? '#1a1b26' : '#c0caf5',
-            fontWeight: msg.role === 'user' ? '600' : '400',
-            border: msg.role === 'ai' ? '1px solid rgba(255,255,255,0.1)' : 'none'
-          }}>
+          <div key={i} className={`nw-msg ${msg.role === 'user' ? 'nw-msg--user' : 'nw-msg--ai'}`}>
             {msg.text}
           </div>
         ))}
 
         {isTyping && (
-          <div style={{ alignSelf: 'flex-start', color: '#565f89', fontSize: '0.8rem', fontStyle: 'italic' }}>
-            AI is analyzing tensors...
-          </div>
-        )}
-
-        {/* Growth Celebration Notification */}
-        {showCelebration && (
-          <div style={{
-            alignSelf: 'center',
-            backgroundColor: '#9ece6a',
-            color: '#1a1b26',
-            padding: '12px 20px',
-            borderRadius: '12px',
-            fontSize: '0.9rem',
-            fontWeight: 'bold',
-            textAlign: 'center',
-            animation: 'bounce 0.6s ease-in-out',
-            boxShadow: '0 4px 20px rgba(158, 206, 106, 0.4)',
-            border: '2px solid #9ece6a'
-          }}>
-            Level Up! You've mastered {celebrationTopic}!
+          <div className="nw-typing" aria-label="Tutor is typing">
+            <span /> <span /> <span />
           </div>
         )}
       </div>
 
-      {/* Celebration Animation CSS */}
-      <style>{`
-        @keyframes bounce {
-          0%, 20%, 53%, 80%, 100% {
-            transform: translateY(0);
-          }
-          40%, 43% {
-            transform: translateY(-10px);
-          }
-          70% {
-            transform: translateY(-5px);
-          }
-          90% {
-            transform: translateY(-2px);
-          }
-        }
-      `}</style>
-
-      {/* Input Area */}
-      <div style={{ padding: '20px', borderTop: '1px solid rgba(255,255,255,0.05)', display: 'flex', gap: '10px' }}>
-        <input 
+      <form
+        className="nw-chat-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          send(input);
+        }}
+      >
+        <input
+          className="nw-input"
           type="text"
-          placeholder="e.g. Why is the Softmax output a fraction?"
+          placeholder="Ask a question…"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-          style={{ 
-            flex: 1, padding: '10px 15px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.1)',
-            backgroundColor: 'rgba(0,0,0,0.2)', color: 'white', fontSize: '0.9rem', outline: 'none'
-          }}
+          aria-label="Question for the tutor"
         />
-        <button 
-          onClick={handleSend}
-          disabled={isTyping}
-          style={{ 
-            padding: '10px 20px', borderRadius: '8px', border: 'none',
-            backgroundColor: '#7aa2f7', color: '#1a1b26', fontWeight: 'bold', cursor: 'pointer',
-            opacity: isTyping ? 0.5 : 1
-          }}
-        >
+        <button className="nw-btn nw-btn--primary" type="submit" disabled={isTyping || !input.trim()}>
           Send
         </button>
-      </div>
-    </div>
+      </form>
+    </section>
   );
 }

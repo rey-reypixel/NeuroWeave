@@ -1,188 +1,123 @@
+// frontend/src/components/ui/TeacherDashboard.tsx
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 
+interface LogEntry {
+  topic: string;
+  prompt: string;
+  confusion_score: number;
+  mastery_score: number;
+}
+
+const CATEGORIES = [
+  { name: 'Softmax', key: 'Softmax' },
+  { name: 'Positional Encoding', key: 'Positional' },
+  { name: 'QKV Matrices', key: 'QKV' },
+];
+
+const toneFor = (score: number) => (score > 7 ? 'var(--red)' : score > 4 ? 'var(--orange)' : 'var(--green)');
+
 export function TeacherDashboard() {
-  const [stats, setStats] = useState<any[]>([]);
+  const [stats, setStats] = useState<LogEntry[]>([]);
   const [lastFetchTime, setLastFetchTime] = useState<Date | null>(null);
 
-  // Function to pull real data from the backend
-  const fetchStats = async () => {
-    try {
-      const res = await axios.get('http://localhost:8000/api/v1/teacher/stats');
-      setStats(res.data);
-      setLastFetchTime(new Date());
-    } catch (e) {
-      console.error("Failed to fetch teacher stats", e);
-    }
-  };
-
-  const handleClear = async () => { 
-    await axios.post('http://localhost:8000/api/v1/teacher/clear'); 
-    setStats([]); 
-  };
-
   useEffect(() => {
+    const fetchStats = async () => {
+      try {
+        const res = await axios.get('http://localhost:8000/api/v1/teacher/stats');
+        setStats(res.data);
+        setLastFetchTime(new Date());
+      } catch (e) {
+        console.error('Failed to fetch teacher stats', e);
+      }
+    };
     fetchStats();
-    // Live-polling every 5 seconds to update the bars as students ask questions
+    // Live-poll every 5 seconds so the bars move as students ask questions
     const interval = setInterval(fetchStats, 5000);
     return () => clearInterval(interval);
   }, []);
 
-  // Calculate global confusion average
-  const globalConfusion = stats.length > 0 
-    ? Math.round((stats.reduce((acc, curr) => acc + (curr.confusion_score || 0), 0) / stats.length) * 10)
-    : 0;
-
-  const calculateTopicStats = (topicName: string) => {
-    // Filters logs based on the topic identified by the AI
-    const topicData = stats.filter(s => 
-        s.topic.toLowerCase().includes(topicName.toLowerCase())
-    );
-    
-    if (topicData.length === 0) return { difficulty: "N/A", percentage: 0 };
-    
-    // Averages the confusion scores (1-10)
-    const avgScore = topicData.reduce((acc, curr) => acc + (curr.confusion_score || 0), 0) / topicData.length;
-    
-    return {
-      difficulty: avgScore > 7 ? "High" : avgScore > 4 ? "Medium" : "Low",
-      percentage: Math.min(Math.round(avgScore * 10), 100)
-    };
+  const handleClear = async () => {
+    if (!window.confirm('Clear every logged question? This cannot be undone.')) return;
+    await axios.post('http://localhost:8000/api/v1/teacher/clear');
+    setStats([]);
   };
 
-  const categories = [
-    { name: "Softmax", key: "Softmax" },
-    { name: "Positional Encoding", key: "Positional" },
-    { name: "QKV Matrices", key: "QKV" }
-  ];
+  const globalConfusion = stats.length
+    ? Math.round((stats.reduce((acc, s) => acc + (s.confusion_score || 0), 0) / stats.length) * 10)
+    : 0;
+
+  const topicStats = (key: string) => {
+    const rows = stats.filter((s) => s.topic.toLowerCase().includes(key.toLowerCase()));
+    if (!rows.length) return { avg: 0, count: 0, label: 'No data yet' };
+    const avg = rows.reduce((acc, s) => acc + (s.confusion_score || 0), 0) / rows.length;
+    return { avg, count: rows.length, label: avg > 7 ? 'High' : avg > 4 ? 'Medium' : 'Low' };
+  };
 
   return (
-    <>
-      {/* Aggregate Header */}
-      <div style={{ 
-        padding: '20px', 
-        backgroundColor: 'rgba(255, 255, 255, 0.03)', 
-        backdropFilter: 'blur(12px)', 
-        border: '1px solid rgba(255, 255, 255, 0.1)', 
-        borderRadius: '16px',
-        marginBottom: '20px',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center'
-      }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div className="nw-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
         <div>
-          <h2 style={{ color: '#e2e8f0', margin: '0 0 5px 0', fontSize: '1.5rem' }}>Class Vibe Check</h2>
-          <p style={{ color: '#a9b1d6', margin: 0, fontSize: '0.9rem' }}>
-            Overall Confusion: {globalConfusion}% • {stats.length} interactions logged
+          <h2 className="nw-h2">Class vibe check</h2>
+          <p className="nw-text-2" style={{ margin: '4px 0 0' }}>
+            Overall confusion <b style={{ color: toneFor(globalConfusion / 10) }}>{globalConfusion}%</b> · {stats.length} questions logged
           </p>
         </div>
-        {globalConfusion > 70 && (
-          <div style={{
-            padding: '8px 16px',
-            backgroundColor: 'rgba(255, 117, 127, 0.2)',
-            border: '1px solid #ff757f',
-            borderRadius: '20px',
-            color: '#ff757f',
-            fontSize: '0.8rem',
-            fontWeight: 'bold'
-          }}>
-            ⚠️ High Class Friction
-          </div>
-        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          {globalConfusion > 70 && <span className="nw-badge nw-badge--red">⚠️ High class friction</span>}
+          {lastFetchTime && (
+            <span className="nw-text-muted" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
+              <span className="nw-live" /> Live
+            </span>
+          )}
+        </div>
       </div>
-      <div style={{ padding: '20px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
-        {categories.map((cat) => {
-          const data = calculateTopicStats(cat.key);
+
+      <div className="nw-stat-grid">
+        {CATEGORIES.map((cat) => {
+          const d = topicStats(cat.key);
           return (
-            <div key={cat.name} style={{ 
-              padding: '25px', 
-              backgroundColor: 'rgba(255, 255, 255, 0.03)', 
-              backdropFilter: 'blur(12px)', 
-              border: '1px solid rgba(255, 255, 255, 0.1)', 
-              borderRadius: '16px',
-              boxShadow: '0 4px 30px rgba(0, 0, 0, 0.1)'
-            }}>
-              <h3 style={{ color: '#a9b1d6', margin: '0 0 10px 0', fontSize: '1rem', textTransform: 'uppercase', letterSpacing: '1px' }}>
-                  {cat.name}
-              </h3>
-              <p style={{ color: '#e2e8f0', fontSize: '1.4rem', fontWeight: '800', margin: '10px 0' }}>
-                Difficulty: <span style={{ 
-                  color: data.difficulty === "High" ? "#ff757f" : data.difficulty === "Medium" ? "#ff9e64" : "#9ece6a" 
-                }}>
-                  {data.difficulty}
-                </span>
+            <div key={cat.name} className="nw-card">
+              <h3 className="nw-eyebrow">{cat.name}</h3>
+              <p className="nw-stat-value" style={{ color: d.count ? toneFor(d.avg) : 'var(--muted)' }}>
+                {d.count ? `${d.label} difficulty` : d.label}
               </p>
-              
-              {/* Progress Bar Container */}
-              <div style={{ width: '100%', height: '10px', backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: '5px', marginTop: '20px', overflow: 'hidden' }}>
-                <div style={{ 
-                  width: `${data.percentage}%`, 
-                  height: '100%', 
-                  backgroundColor: data.difficulty === "High" ? "#ff757f" : "#7aa2f7", 
-                  borderRadius: '5px', 
-                  transition: 'width 1s cubic-bezier(0.34, 1.56, 0.64, 1)' // Bouncy animation
-                }}></div>
+              <div className="nw-bar">
+                <div style={{ width: `${Math.min(Math.round(d.avg * 10), 100)}%`, background: toneFor(d.avg) }} />
               </div>
-              <p style={{ fontSize: '0.85rem', color: '#565f89', marginTop: '10px' }}>
-                {data.percentage}% Class Confusion Index
+              <p className="nw-text-muted" style={{ margin: '10px 0 0', fontSize: 12 }}>
+                {Math.round(d.avg * 10)}% confusion index · {d.count} question{d.count === 1 ? '' : 's'}
               </p>
             </div>
           );
         })}
       </div>
-      
-      {/* Live Roadblock Stream */}
-      <div style={{ marginTop: '40px', padding: '20px', backgroundColor: 'rgba(255,255,255,0.02)', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.05)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div style={{
-              width: '8px',
-              height: '8px',
-              borderRadius: '50%',
-              backgroundColor: lastFetchTime ? '#9ece6a' : '#565f89',
-              animation: lastFetchTime ? 'pulse 2s infinite' : 'none',
-              boxShadow: lastFetchTime ? '0 0 10px rgba(158, 206, 106, 0.5)' : 'none'
-            }}></div>
-            <h3 style={{ color: '#737aa2', fontSize: '0.9rem', textTransform: 'uppercase', margin: 0 }}>Live Roadblock Stream</h3>
-          </div>
-          <button 
-            onClick={handleClear}
-            style={{ 
-              padding: '8px 16px', 
-              backgroundColor: '#ff757f', 
-              color: 'white', 
-              border: 'none', 
-              borderRadius: '6px', 
-              cursor: 'pointer',
-              fontSize: '0.8rem'
-            }}
-          >
-            Clear All
+
+      <div className="nw-card nw-card--flush">
+        <div className="nw-card-header">
+          <h3 className="nw-eyebrow">Live roadblock stream</h3>
+          <button className="nw-btn nw-btn--ghost nw-btn--sm" type="button" onClick={handleClear} disabled={!stats.length}>
+            Clear all
           </button>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {stats.slice().reverse().map((entry, i) => (
-            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '12px', backgroundColor: 'rgba(0,0,0,0.2)', borderRadius: '8px', borderLeft: `4px solid ${entry.confusion_score > 7 ? '#ff757f' : '#7aa2f7'}` }}>
-              <div>
-                <span style={{ fontSize: '0.7rem', color: '#565f89', display: 'block' }}>{entry.topic}</span>
-                <span style={{ color: '#c0caf5' }}>{entry.prompt}</span>
+        <div className="nw-feed" style={{ padding: 14 }}>
+          {!stats.length && <p className="nw-text-muted" style={{ margin: 0, padding: 8 }}>No questions yet. They appear here as students ask the tutor.</p>}
+          {stats
+            .slice()
+            .reverse()
+            .map((entry, i) => (
+              <div key={i} className="nw-feed-item" style={{ borderLeftColor: toneFor(entry.confusion_score) }}>
+                <div style={{ minWidth: 0 }}>
+                  <span className="nw-eyebrow" style={{ fontSize: 10, color: 'var(--muted)' }}>{entry.topic}</span>
+                  <div style={{ color: 'var(--text)' }}>{entry.prompt || <i className="nw-text-muted">(no prompt text)</i>}</div>
+                </div>
+                <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: toneFor(entry.confusion_score), whiteSpace: 'nowrap' }}>
+                  {entry.confusion_score}/10
+                </span>
               </div>
-              <div style={{ textAlign: 'right' }}>
-                <span style={{ color: entry.confusion_score > 7 ? '#ff757f' : '#7aa2f7', fontWeight: 'bold' }}>{entry.confusion_score}/10</span>
-              </div>
-            </div>
-          ))}
+            ))}
         </div>
       </div>
-      
-      {/* Add CSS for pulse animation */}
-      <style>{`
-        @keyframes pulse {
-          0% { opacity: 1; transform: scale(1); }
-          50% { opacity: 0.7; transform: scale(1.2); }
-          100% { opacity: 1; transform: scale(1); }
-        }
-      `}</style>
-    </>
+    </div>
   );
 }

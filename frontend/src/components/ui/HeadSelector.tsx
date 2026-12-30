@@ -9,22 +9,18 @@ export function HeadSelector() {
   if (!heads) return null;
 
   return (
-    <div style={{ marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '15px' }}>
-      <label style={{ color: '#8892b0', fontWeight: 'bold' }}>Active Attention Head:</label>
-      <select 
-        value={activeHeadIndex} 
-        onChange={(e) => setActiveHead(Number(e.target.value))}
-        style={{ 
-          padding: '8px 12px', borderRadius: '4px', border: '1px solid #444',
-          backgroundColor: '#1e1e1e', color: '#00c853', fontWeight: 'bold', fontSize: '1rem', outline: 'none', cursor: 'pointer'
-        }}
-      >
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+      <span className="nw-eyebrow">Attention head</span>
+      <div className="nw-seg nw-seg--accent" role="group" aria-label="Attention head">
         {heads.map((_, index) => (
-          <option key={index} value={index}>
-            Head {index} (Context Contextualizer)
-          </option>
+          <button key={index} type="button" aria-pressed={index === activeHeadIndex} onClick={() => setActiveHead(index)}>
+            Head {index + 1}
+          </button>
         ))}
-      </select>
+      </div>
+      <span className="nw-text-muted" style={{ fontSize: 12 }}>
+        Each head has its own Q, K and V weights, so each learns a different attention pattern.
+      </span>
     </div>
   );
 }
