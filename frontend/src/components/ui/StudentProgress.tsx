@@ -68,17 +68,15 @@ export function StudentProgress() {
 
   return (
     <div style={{ 
-      position: 'fixed',
-      top: '20px',
-      right: '20px',
-      width: '120px',
-      height: '120px',
+      position: 'relative',
+      width: 'fit-content',
+      minWidth: '220px',
+      marginBottom: '20px',
       backgroundColor: 'rgba(255, 255, 255, 0.03)', 
       backdropFilter: 'blur(12px)', 
       border: '1px solid rgba(255, 255, 255, 0.1)', 
       borderRadius: '12px',
-      padding: '8px',
-      zIndex: 1000
+      padding: '10px 14px'
     }}>
       <h4 style={{ 
         color: '#a9b1d6', 
